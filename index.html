@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup Studio</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;height:100vh;display:grid;grid-template-columns:320px 1fr;background:#ECE9E4;color:#1C2420;font:15px/1.45 Inter,system-ui,Arial,sans-serif}
+aside{overflow-y:auto;padding:22px;background:#fff;border-right:1px solid #D9D4CC}
+h1{font-size:19px;margin:0 0 16px}
+fieldset{border:0;border-top:1px solid #E4DFD8;margin:0;padding:16px 0}
+legend{font-weight:600;padding:0 8px 0 0}
+label{display:block;margin:10px 0 4px}
+label.inline{display:flex;gap:9px;align-items:center}
+select,input[type=file]{width:100%;font:inherit}
+select{padding:9px;border:1px solid #8B8780;border-radius:7px;background:#fff}
+input[type=range]{width:100%;accent-color:#93371B}
+output{float:right;color:#5C5A55}
+.angles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button{min-height:42px;padding:9px 12px;border:1px solid #8B8780;border-radius:8px;background:#fff;color:inherit;font:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#182D24;border-color:#182D24;color:#fff}
+button.main{width:100%;margin-bottom:8px;background:#93371B;border-color:#93371B;color:#fff;font-weight:600}
+button.wide{width:100%}
+:focus-visible{outline:3px solid #C47F57;outline-offset:2px}
+main{display:flex;align-items:center;justify-content:center;padding:28px;min-width:0;min-height:0}
+#stage{position:relative;box-shadow:0 8px 40px rgba(0,0,0,.16);background:repeating-conic-gradient(#fff 0 25%,#E3E3E3 0 50%) 0 0/24px 24px}
+#stage canvas{position:absolute;inset:0;width:100%!important;height:100%!important}
+#gl{cursor:grab;touch-action:none}
+#msg{min-height:22px;margin:10px 0 0}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<aside>
+  <h1>Mockup Studio</h1>
+
+  <fieldset><legend>Screens</legend>
+    <label for="desk">Desktop screenshot</label><input type="file" id="desk" accept="image/*">
+    <label for="mob">Mobile screenshot</label><input type="file" id="mob" accept="image/*">
+    <label for="scroll">Scroll position <output id="scrollO"></output></label><input type="range" id="scroll" min="0" max="100" step="0.2" value="0">
+  </fieldset>
+
+  <fieldset><legend>Mockup</legend>
+    <label for="device">Device</label>
+    <select id="device">
+      <option value="laptop">Laptop</option><option value="monitor">Desktop monitor</option>
+      <option value="tablet">Tablet</option><option value="phone">Phone</option>
+      <option value="browser">Browser window</option><option value="duo">Laptop and phone</option>
+      <option value="phones">Three phones</option>
+    </select>
+    <label for="finish">Finish</label>
+    <select id="finish"><option value="#3A3D3F">Graphite</option><option value="#C9CBCD">Silver</option><option value="#D9C3AE">Champagne</option><option value="#21382E">Deep green</option></select>
+    <label for="lid">Laptop opening <output id="lidO"></output></label><input type="range" id="lid" min="70" max="135" value="108">
+  </fieldset>
+
+  <fieldset><legend>Angle</legend>
+    <div class="angles" id="angles"></div>
+    <label for="turn">Turn <output id="turnO"></output></label><input type="range" id="turn" min="-75" max="75">
+    <label for="tilt">Tilt <output id="tiltO"></output></label><input type="range" id="tilt" min="-20" max="89">
+    <label for="roll">Roll <output id="rollO"></output></label><input type="range" id="roll" min="-45" max="45">
+    <label for="zoom">Size <output id="zoomO"></output></label><input type="range" id="zoom" min="40" max="220" value="100">
+    <label for="px">Move left / right <output id="pxO"></output></label><input type="range" id="px" min="-100" max="100" value="0">
+    <label for="py">Move down / up <output id="pyO"></output></label><input type="range" id="py" min="-100" max="100" value="0">
+  </fieldset>
+
+  <fieldset><legend>Background</legend>
+    <label for="c1">Top colour</label><input type="color" id="c1" value="#182D24">
+    <label for="c2">Bottom colour</label><input type="color" id="c2" value="#0D1813">
+    <label for="bgimg">Background photo</label><input type="file" id="bgimg" accept="image/*">
+    <label for="dim">Darken photo <output id="dimO"></output></label><input type="range" id="dim" min="0" max="90" value="35">
+    <button class="wide" id="clearbg">Remove photo</button>
+    <label class="inline"><input type="checkbox" id="clear"> Transparent background</label>
+    <label class="inline"><input type="checkbox" id="shadow" checked> Soft shadow</label>
+  </fieldset>
+
+  <fieldset><legend>Export</legend>
+    <label for="size">Frame size</label>
+    <select id="size"><option>1440x960</option><option>1600x1200</option><option>1920x1080</option><option>1080x1350</option><option>1080x1080</option></select>
+    <label for="scale">Quality</label>
+    <select id="scale"><option value="2">2x, sharp</option><option value="1">1x</option></select>
+    <div style="height:14px"></div>
+    <button class="main" id="save">Download PNG</button>
+    <button class="wide" id="all">Download every angle</button>
+    <p id="msg" aria-live="polite"></p>
+  </fieldset>
+</aside>
+<main id="area"><div id="stage"><canvas id="bg"></canvas><canvas id="gl" aria-label="Mockup preview. Drag to rotate, or use the angle sliders."></canvas></div></main>
+
+<script type="module">
+import * as THREE from 'three';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+
+const $=id=>document.getElementById(id), num=id=>+$(id).value, rad=d=>d*Math.PI/180;
+const ANGLES={ // turn, tilt, roll
+  'Front':[0,3,0],'Left':[32,10,0],'Right':[-32,10,0],'Hero low':[-24,-5,0],
+  'Isometric':[-40,32,0],'High left':[38,40,0],'Top down':[0,78,0],'Dynamic':[-28,24,9]
+};
+const imgs={desk:null,mob:null,bg:null};
+let W=1440,H=960,queued=false;
+
+const renderer=new THREE.WebGLRenderer({canvas:$('gl'),alpha:true,antialias:true});
+renderer.setClearColor(0,0);
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(26,1.5,.1,100);
+scene.environment=new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),.04).texture;
+const key=new THREE.DirectionalLight(0xffffff,1.6); key.position.set(-3,5,6); scene.add(key);
+const pivot=new THREE.Group(); scene.add(pivot);
+let model=new THREE.Group(), screens=[], shadows=[];
+
+/* ---------- Geometry ---------- */
+const metal=new THREE.MeshStandardMaterial({metalness:.85,roughness:.36});
+const black=new THREE.MeshStandardMaterial({color:'#070808',metalness:.2,roughness:.35});
+const keys=new THREE.MeshStandardMaterial({color:'#101112',roughness:.7});
+function rr(w,h,r){
+  const s=new THREE.Shape(),x=-w/2,y=-h/2; r=Math.min(r,w/2,h/2);
+  s.moveTo(x+r,y);s.lineTo(x+w-r,y);s.absarc(x+w-r,y+r,r,-Math.PI/2,0);
+  s.lineTo(x+w,y+h-r);s.absarc(x+w-r,y+h-r,r,0,Math.PI/2);
+  s.lineTo(x+r,y+h);s.absarc(x+r,y+h-r,r,Math.PI/2,Math.PI);
+  s.lineTo(x,y+r);s.absarc(x+r,y+r,r,Math.PI,Math.PI*1.5);
+  return s;
+}
+function slab(w,h,d,r,mat){
+  const b=Math.min(.014,d/3);
+  const g=new THREE.ExtrudeGeometry(rr(w-2*b,h-2*b,r),{depth:d-2*b,bevelEnabled:true,bevelSize:b,bevelThickness:b,bevelSegments:4,curveSegments:24});
+  g.translate(0,0,-(d-2*b)/2); return new THREE.Mesh(g,mat);
+}
+function face(w,h,r,mat){
+  const g=new THREE.ShapeGeometry(rr(w,h,r),24),p=g.attributes.position,u=g.attributes.uv;
+  for(let i=0;i<p.count;i++) u.setXY(i,p.getX(i)/w+.5,p.getY(i)/h+.5);
+  return new THREE.Mesh(g,mat);
+}
+function screen(w,h,r,kind,opt={}){
+  const c=document.createElement('canvas'); c.width=kind==='mob'?900:2000; c.height=Math.round(c.width*h/w);
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=renderer.capabilities.getMaxAnisotropy();
+  const m=face(w,h,r,new THREE.MeshBasicMaterial({map:t,toneMapped:false}));
+  screens.push({c,t,kind,...opt}); return m;
+}
+function addShadow(parent,w,h,flat){
+  const c=document.createElement('canvas'); c.width=c.height=512; const x=c.getContext('2d');
+  x.filter='blur(38px)'; x.fillStyle='rgba(0,0,0,.62)'; x.fillRect(105,105,302,302);
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(w*1.7,h*1.7),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,toneMapped:false}));
+  if(flat){m.rotation.x=-Math.PI/2;m.position.y=-.006}else m.position.set(.1,-.16,-.28);
+  m.renderOrder=-1; shadows.push(m); parent.add(m);
+}
+function laptop(){
+  const g=new THREE.Group(),bw=3.2,bd=2.16,t=.085;
+  const base=slab(bw,bd,t,.13,metal); base.rotation.x=-Math.PI/2; base.position.y=t/2; g.add(base);
+  const well=face(2.78,1.02,.04,black); well.rotation.x=-Math.PI/2; well.position.set(0,t+.002,-.34); g.add(well);
+  const k=new THREE.InstancedMesh(new THREE.BoxGeometry(.168,.014,.158),keys,70),mx=new THREE.Matrix4();
+  let n=0;
+  for(let r=0;r<5;r++)for(let c=0;c<14;c++){
+    const space=r===4&&c>3&&c<10;
+    if(space&&c!==6) continue;
+    mx.makeScale(space?6.9:1,1,1); mx.setPosition(space?0:-1.267+c*.195,t+.009,-.74+r*.195); k.setMatrixAt(n++,mx);
+  }
+  k.count=n; g.add(k);
+  const padMat=metal.clone(); padMat.roughness=.5; padMat.userData.finish=true;
+  const pad=face(1.24,.66,.045,padMat); pad.rotation.x=-Math.PI/2; pad.position.set(0,t+.002,.62); g.add(pad);
+  const hinge=new THREE.Group(); hinge.position.set(0,t,-bd/2+.03); hinge.rotation.x=-rad(num('lid')-90);
+  const lh=2.08,lid=slab(bw,lh,.05,.13,metal); lid.position.y=lh/2; hinge.add(lid);
+  const bez=face(3.15,2.03,.11,black); bez.position.set(0,lh/2,.0262); hinge.add(bez);
+  const s=screen(3.05,1.906,.06,'desk'); s.position.set(0,lh/2+.018,.0275); hinge.add(s);
+  const notch=face(.36,.07,.022,black); notch.position.set(0,lh/2+.942,.0288); hinge.add(notch);
+  g.add(hinge); addShadow(g,bw,bd,true); return g;
+}
+function phone(){
+  const g=new THREE.Group(),w=1,h=2.08;
+  g.add(slab(w,h,.105,.165,metal));
+  const b=face(w-.03,h-.03,.15,black); b.position.z=.0535; g.add(b);
+  const s=screen(w-.085,h-.085,.125,'mob',{status:true}); s.position.z=.0548; g.add(s);
+  const i=face(.27,.077,.038,black); i.position.set(0,h/2-.115,.0562); g.add(i);
+  addShadow(g,w,h,false); return g;
+}
+function build(){
+  pivot.remove(model);
+  model.traverse(o=>{o.geometry&&o.geometry.dispose(); if(o.material&&o.material.map){o.material.map.dispose();o.material.dispose()}});
+  screens=[];shadows=[];model=new THREE.Group();
+  const d=$('device').value;
+  if(d==='laptop') model.add(laptop());
+  if(d==='phone') model.add(phone());
+  if(d==='tablet'){
+    const w=2.9,h=2.12;
+    model.add(slab(w,h,.075,.13,metal));
+    const b=face(w-.03,h-.03,.115,black); b.position.z=.0385; model.add(b);
+    const s=screen(w-.17,h-.17,.05,'desk'); s.position.z=.04; model.add(s); addShadow(model,w,h,false);
+  }
+  if(d==='browser'){
+    const w=3.2,h=2.1;
+    model.add(slab(w,h,.035,.06,new THREE.MeshStandardMaterial({color:'#E9E7E3',roughness:.6})));
+    const s=screen(w,h,.06,'desk',{bar:true}); s.position.z=.0185; model.add(s); addShadow(model,w,h,false);
+  }
+  if(d==='monitor'){
+    const w=3.6,h=2.1,y=1.72;
+    const p=slab(w,h,.08,.07,metal); p.position.y=y; model.add(p);
+    const b=face(w-.03,h-.03,.06,black); b.position.set(0,y,.041); model.add(b);
+    const s=screen(w-.13,h-.13,.025,'desk'); s.position.set(0,y,.0425); model.add(s);
+    const n=slab(.62,1.0,.06,.02,metal); n.position.set(0,.52,-.12); model.add(n);
+    const f=slab(1.15,.85,.04,.05,metal); f.rotation.x=-Math.PI/2; f.position.set(0,.02,-.05); model.add(f);
+    addShadow(model,1.5,1.1,true);
+  }
+  if(d==='duo'){
+    const l=laptop(); l.position.x=-.25; model.add(l);
+    const p=phone(); p.scale.setScalar(.72); p.position.set(1.62,.77,1.12); p.rotation.y=-.12; model.add(p);
+    p.traverse(o=>{if(shadows.includes(o))o.userData.hide=true}); 
+  }
+  if(d==='phones') [-1.18,0,1.18].forEach((x,i)=>{
+    const p=phone(); p.position.set(x,i===1?.12:-.12,i===1?.25:0); model.add(p); screens[screens.length-1].step=i;
+  });
+  pivot.add(model); finish(); paint(); ask();
+}
+function finish(){
+  metal.color.set($('finish').value);
+  model.traverse(o=>{if(o.material&&o.material.userData.finish)o.material.color.set($('finish').value)});
+}
+
+/* ---------- Screens ---------- */
+function paint(){
+  const pos=num('scroll')/100;
+  for(const s of screens){
+    const x=s.c.getContext('2d'),cw=s.c.width,ch=s.c.height,im=imgs[s.kind]; let top=0;
+    x.fillStyle='#F3EDE6'; x.fillRect(0,0,cw,ch);
+    if(s.bar) top=76;
+    const vh=ch-top;
+    x.save(); x.beginPath(); x.rect(0,top,cw,vh); x.clip(); x.imageSmoothingQuality='high';
+    if(im){
+      const full=im.height*cw/im.width;
+      if(full>=vh){
+        const p=Math.min(1,pos+(s.step||0)*Math.min(.33,vh/full));
+        x.drawImage(im,0,top-(full-vh)*p,cw,full);
+      }else{const k=vh/im.height; x.drawImage(im,(cw-im.width*k)/2,top,im.width*k,vh)}
+    }else{
+      x.fillStyle='#182D24'; x.textAlign='center'; x.font=`500 ${cw*.04}px Arial`;
+      x.fillText(s.kind==='mob'?'Add mobile screenshot':'Add desktop screenshot',cw/2,top+vh/2);
+    }
+    x.restore();
+    if(s.bar){
+      x.fillStyle='#E9E7E3'; x.fillRect(0,0,cw,top);
+      ['#D9685B','#DDAE4D','#6BA368'].forEach((c,i)=>{x.fillStyle=c;x.beginPath();x.arc(42+i*34,38,10,0,7);x.fill()});
+      x.fillStyle='#fff'; x.beginPath(); x.roundRect(cw*.3,16,cw*.4,44,22); x.fill();
+    }
+    s.t.needsUpdate=true;
+  }
+}
+
+/* ---------- Drawing ---------- */
+function drawBg(c,w,h){
+  c.width=w;c.height=h; const x=c.getContext('2d');
+  if($('clear').checked) return;
+  const im=imgs.bg;
+  if(im){
+    const k=Math.max(w/im.width,h/im.height); x.drawImage(im,(w-im.width*k)/2,(h-im.height*k)/2,im.width*k,im.height*k);
+    x.fillStyle=`rgba(0,0,0,${num('dim')/100})`; x.fillRect(0,0,w,h);
+  }else{
+    const g=x.createLinearGradient(0,0,0,h); g.addColorStop(0,$('c1').value); g.addColorStop(1,$('c2').value);
+    x.fillStyle=g; x.fillRect(0,0,w,h);
+  }
+}
+function place(){
+  shadows.forEach(s=>s.visible=false);
+  pivot.position.set(0,0,0); pivot.rotation.set(rad(num('tilt')),rad(num('turn')),rad(num('roll')));
+  pivot.updateMatrixWorld(true);
+  const b=new THREE.Box3();
+  model.traverse(o=>{if(o.isMesh&&!shadows.includes(o)) b.expandByObject(o,!o.isInstancedMesh)});
+  const c=b.getCenter(new THREE.Vector3()),z=b.getSize(new THREE.Vector3());
+  camera.aspect=W/H; const t=Math.tan(rad(camera.fov/2));
+  const dist=(Math.max(z.y/(2*t),z.x/(2*t*camera.aspect))*1.22+z.z/2)*100/num('zoom');
+  camera.position.set(0,0,Math.max(dist,.8)); camera.updateProjectionMatrix();
+  pivot.position.set(-c.x+num('px')/100*dist*t*camera.aspect,-c.y+num('py')/100*dist*t,-c.z);
+  shadows.forEach(s=>s.visible=$('shadow').checked&&!s.userData.hide);
+}
+function draw(){
+  queued=false; place();
+  const r=Math.min(2,devicePixelRatio||1),q=$('stage').clientWidth/W;
+  renderer.setSize(Math.round(W*q*r),Math.round(H*q*r),false);
+  drawBg($('bg'),Math.round(W*q*r),Math.round(H*q*r));
+  renderer.render(scene,camera);
+  const deg={turn:'°',tilt:'°',roll:'°',lid:'°'};
+  ['turn','tilt','roll','lid','zoom','px','py','dim','scroll'].forEach(i=>$(i+'O').textContent=Math.round(num(i))+(deg[i]||'%'));
+}
+function ask(){if(!queued){queued=true;requestAnimationFrame(draw)}}
+function layout(){
+  [W,H]=$('size').value.split('x').map(Number);
+  const a=$('area'),k=Math.min((a.clientWidth-56)/W,(a.clientHeight-56)/H);
+  $('stage').style.width=W*k+'px'; $('stage').style.height=H*k+'px'; ask();
+}
+
+/* ---------- Export ---------- */
+function save(name){
+  return new Promise(done=>{
+    place(); const s=num('scale'),out=document.createElement('canvas');
+    drawBg(out,W*s,H*s); renderer.setSize(W*s,H*s,false); renderer.render(scene,camera);
+    out.getContext('2d').drawImage(renderer.domElement,0,0,W*s,H*s);
+    out.toBlob(b=>{
+      const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=name+'.png'; a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href),5000); ask(); done();
+    });
+  });
+}
+const slug=t=>t.toLowerCase().replace(/ /g,'-');
+$('save').onclick=async()=>{await save('mockup-'+$('device').value);$('msg').textContent='PNG saved to your downloads.'};
+$('all').onclick=async()=>{
+  const old=['turn','tilt','roll'].map(num); $('all').disabled=true;
+  for(const [n,v] of Object.entries(ANGLES)){
+    $('msg').textContent='Saving '+n+'...'; setAngle(v); await save(`mockup-${$('device').value}-${slug(n)}`); await new Promise(r=>setTimeout(r,450));
+  }
+  setAngle(old); $('all').disabled=false; $('msg').textContent='All angles saved.';
+};
+
+/* ---------- Controls ---------- */
+function setAngle(v){['turn','tilt','roll'].forEach((k,i)=>$(k).value=v[i]);mark();ask()}
+function mark(){
+  const now=['turn','tilt','roll'].map(num).join();
+  [...$('angles').children].forEach(b=>b.setAttribute('aria-pressed',ANGLES[b.textContent].join()===now));
+}
+for(const n in ANGLES){const b=document.createElement('button');b.textContent=n;b.onclick=()=>setAngle(ANGLES[n]);$('angles').append(b)}
+function load(id,slot,after){
+  $(id).onchange=e=>{
+    const f=e.target.files[0]; if(!f) return; const im=new Image();
+    im.onload=()=>{imgs[slot]=im;$('msg').textContent='';after()};
+    im.onerror=()=>$('msg').textContent='That image could not be opened. Try a PNG or JPG.';
+    im.src=URL.createObjectURL(f);
+  };
+}
+load('desk','desk',()=>{paint();ask()}); load('mob','mob',()=>{paint();ask()}); load('bgimg','bg',ask);
+$('clearbg').onclick=()=>{imgs.bg=null;$('bgimg').value='';ask()};
+$('device').onchange=$('lid').oninput=build;
+$('finish').onchange=()=>{finish();ask()};
+$('scroll').oninput=()=>{paint();ask()};
+['turn','tilt','roll'].forEach(i=>$(i).oninput=()=>{mark();ask()});
+['zoom','px','py','c1','c2','dim','clear','shadow'].forEach(i=>$(i).oninput=ask);
+$('size').onchange=layout; addEventListener('resize',layout);
+let drag=null; const gl=$('gl');
+gl.onpointerdown=e=>{drag=[e.clientX,e.clientY,num('turn'),num('tilt')];gl.setPointerCapture(e.pointerId)};
+gl.onpointermove=e=>{if(!drag)return;$('turn').value=drag[2]+(e.clientX-drag[0])*.3;$('tilt').value=drag[3]+(e.clientY-drag[1])*.3;mark();ask()};
+gl.onpointerup=gl.onpointercancel=()=>drag=null;
+
+setAngle(ANGLES.Right); build(); layout();
+</script>
+</body>
+</html>
